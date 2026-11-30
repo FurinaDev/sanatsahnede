@@ -48,7 +48,8 @@ kullanıcı yüklemeleri bu sürüm klasörünün içinde tutulmamalıdır.
 - SQLite: `$HOME/sanatsahnede-data/sanatsahnede.db`
 - Yüklenen dosyalar: `$HOME/sanatsahnede-data/uploads/`
 
-`SANATSAHNE_DATA_DIR` tanımlanırsa bu kök klasör kullanılır. İstenirse
+`SANATSAHNE_DATA_DIR` tanımlanırsa bu kök klasör kullanılır; göreli değerler
+kullanıcı ana dizinine göre çözülür. İstenirse
 `DATABASE_PATH` ve `UPLOAD_DIR` değişkenlerine ayrı ayrı mutlak yollar
 verilebilir. Göreli DB/yükleme yolları üretimde sürüm klasörüne bağlanmasın
 diye kalıcı varsayılanlara yönlendirilir.
