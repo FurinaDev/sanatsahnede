@@ -52,5 +52,6 @@
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
     "@types/express": "^4.17.21"
-  }
+  },
+  "packageManager": "npm@10.9.2"
 }
