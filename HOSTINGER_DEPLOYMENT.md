@@ -11,7 +11,7 @@ uygulaması olarak dağıtılmalıdır.
 | --- | --- |
 | Framework preset | Express.js |
 | Node.js | 22.x (22.12 veya üzeri) |
-| Root directory | / |
+| Root directory | `./` (repository root) |
 | Package manager | npm |
 | Build command | `npm run build` |
 | Output directory | Boş bırakın; Express, `dist/` klasörünü kendisi sunar |
