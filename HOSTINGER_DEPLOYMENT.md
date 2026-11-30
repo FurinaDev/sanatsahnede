@@ -20,7 +20,9 @@ uygulaması olarak dağıtılmalıdır.
 `package.json` içindeki `start` komutu `node server.cjs` olarak tanımlıdır.
 Hostinger ekranı ayrıca Start command gösteriyorsa `npm start` kullanın.
 Uygulamanın dinlediği port `process.env.PORT` üzerinden alınır; Hostinger'ın
-sağladığı PORT değerini ezmeyin.
+sağladığı PORT değerini ezmeyin. Depoda Bun kilit dosyası bulunmadığından ve
+`packageManager` alanı `npm` olarak tanımlandığından paket yöneticisi npm'dir.
+Hostinger Bun'ı desteklemez.
 
 ## Neden server.cjs eklendi?
 
@@ -58,6 +60,20 @@ bu mevcut konumlara ait mutlak yollar olarak girin. Yeni ve boş bir DB yoluna
 geçmek eski veriyi silmez; ancak uygulamanın eski kayıtları görmemesine neden
 olur. Bu yüzden mevcut DB yolunu doğrulamadan değiştirmeyin. Bu dağıtım
 dosyaları mevcut dosyaları silmez veya üzerine yazmaz.
+
+## WebSocket sınırı — önemli
+
+SanatSahnede'nin mevcut mesajlaşma, topluluk, çevrimiçi durum ve yazıyor
+bildirimleri `ws` üzerinden sunucuya gelen WebSocket bağlantıları kullanır.
+Hostinger'ın yönetilen Node.js Web/Cloud hosting hizmeti gelen WebSocket
+bağlantılarını desteklemez. Bu nedenle HTTP API, oturum açma, kayıt, ilan,
+profil ve diğer REST işlevleri çalışabilse de WebSocket'e bağlı anlık olaylar
+(çevrimiçi durumu, yazıyor bilgisi ve anlık mesaj/topluluk bildirimleri) bu
+hosting türünde çalışmayabilir. Bu modüller depodan kaldırılmamıştır.
+
+Bu anlık özelliklerin tamamının çalışması zorunluysa WebSocket kabul eden bir
+Hostinger VPS veya harici bir gerçek zamanlı servis gerekir. Yönetilen Web/Cloud
+Node.js hosting üzerinde tam destek varmış gibi kabul edilmemelidir.
 
 ## Üretim ortamı değişkenleri
 
