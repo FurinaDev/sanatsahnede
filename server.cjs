@@ -15,10 +15,10 @@ process.env.NODE_ENV = 'production';
 
 // Hostinger creates a new version directory for each deployment.
 // Persist SQLite data and user uploads outside hbuilds/versions.
-const persistentDataDir = path.resolve(
-  process.env.SANATSAHNE_DATA_DIR?.trim() ||
-    path.join(os.homedir(), 'sanatsahnede-data')
-);
+const configuredDataDir = process.env.SANATSAHNE_DATA_DIR?.trim();
+const persistentDataDir = configuredDataDir
+  ? path.resolve(os.homedir(), configuredDataDir)
+  : path.join(os.homedir(), 'sanatsahnede-data');
 fs.mkdirSync(persistentDataDir, { recursive: true });
 
 // Preserve explicitly configured absolute paths. Relative paths are redirected
