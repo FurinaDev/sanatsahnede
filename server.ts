@@ -164,7 +164,27 @@ async function startServer() {
     });
   }
 
-  const port = Number(process.env.PORT || 3000);
+  // Hostinger's managed Node.js web-app runtime expects the HTTP app on
+  // port 3000. Port 3306 is MySQL's default and must not be used as the
+  // website listener (it can be accidentally copied from DB_PORT).
+  const configuredPortValue = process.env.PORT?.trim();
+  const configuredPort = configuredPortValue ? Number(configuredPortValue) : 3000;
+  const isMysqlPortMisconfigured = isProd && configuredPort === 3306;
+  const isValidPort =
+    Number.isInteger(configuredPort) && configuredPort >= 1 && configuredPort <= 65535;
+  const port = isMysqlPortMisconfigured || !isValidPort ? 3000 : configuredPort;
+
+  if (isMysqlPortMisconfigured) {
+    console.warn(
+      '[SanatSahnede] PORT=3306 is the MySQL default, not the Hostinger HTTP app port. ' +
+      'Using port 3000. Set PORT=3000 in Hostinger Environment Variables.'
+    );
+  } else if (!isValidPort && configuredPortValue) {
+    console.warn(
+      `[SanatSahnede] Invalid PORT value "${configuredPortValue}". Falling back to HTTP port 3000.`
+    );
+  }
+
   const httpServer = app.listen(port, '0.0.0.0', () => {
     console.log(`SanatSahnede full-stack server running on http://0.0.0.0:${port}`);
   });
