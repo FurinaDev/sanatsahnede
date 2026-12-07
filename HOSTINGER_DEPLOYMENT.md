@@ -19,10 +19,13 @@ uygulaması olarak dağıtılmalıdır.
 
 `package.json` içindeki `start` komutu `node server.cjs` olarak tanımlıdır.
 Hostinger ekranı ayrıca Start command gösteriyorsa `npm start` kullanın.
-Uygulamanın dinlediği port `process.env.PORT` üzerinden alınır; Hostinger'ın
-sağladığı PORT değerini ezmeyin. Depoda Bun kilit dosyası bulunmadığından ve
-`packageManager` alanı `npm` olarak tanımlandığından paket yöneticisi npm'dir.
-Hostinger Bun'ı desteklemez.
+Yönetilen Hostinger Node.js web uygulamasında HTTP sunucusu `3000` portunda
+dinlemelidir; Hostinger → Environment Variables alanında `PORT=3000` tanımlayın.
+`3306` MySQL'in varsayılan veritabanı portudur; bunu `PORT` olarak değil,
+yalnızca `DB_PORT` gibi veritabanı değişkenlerinde kullanın. Üretim başlangıcı,
+`PORT=3306` yanlışlıkla verilmişse otomatik olarak HTTP için `3000` portuna
+döner. Depoda Bun kilit dosyası bulunmadığından ve `packageManager` alanı
+`npm` olarak tanımlandığından paket yöneticisi npm'dir.
 
 ## Neden server.cjs eklendi?
 
