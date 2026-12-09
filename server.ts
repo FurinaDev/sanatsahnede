@@ -164,50 +164,37 @@ async function startServer() {
     });
   }
 
-  // Hostinger's LiteSpeed/Passenger runtime may provide PORT as either a
-  // numeric TCP port OR a Unix-domain socket path. Never coerce a socket path
-  // with Number(): doing so silently falls back to 3000 and breaks proxy routing.
-  const configuredPort = process.env.PORT?.trim();
-  const isUnixSocket =
-    !!configuredPort &&
-    (configuredPort.startsWith('/') || configuredPort.startsWith('unix:'));
-  const socketPath = isUnixSocket
-    ? configuredPort!.startsWith('unix:')
-      ? configuredPort!.slice('unix:'.length)
-      : configuredPort!
-    : undefined;
+  // Hostinger runs Node.js applications behind Phusion Passenger.
+  // Passenger owns the public listener and reverse-binds the app through its
+  // managed socket. Passing a numeric port (e.g. 3000) bypasses that binding,
+  // so the web server never forwards requests and eventually logs an idle exit.
+  const passenger = (globalThis as any).PhusionPassenger;
+  let httpServer: http.Server;
 
-  const numericPort = configuredPort ? Number(configuredPort) : 3000;
-  const isValidTcpPort =
-    Number.isInteger(numericPort) && numericPort >= 1 && numericPort <= 65535;
-  const isMysqlPortMisconfigured = !isUnixSocket && configuredPort && numericPort === 3306;
+  if (passenger && typeof passenger.configure === 'function') {
+    passenger.configure({ autoInstall: false });
+    httpServer = app.listen('passenger', () => {
+      console.log('[SanatSahnede] HTTP server bound through Phusion Passenger.');
+    });
+  } else {
+    // Local development / non-Passenger hosting.
+    const configuredPort = process.env.PORT?.trim();
+    const numericPort = configuredPort ? Number(configuredPort) : 3000;
+    const validPort =
+      Number.isInteger(numericPort) && numericPort >= 1 && numericPort <= 65535;
+    const port = validPort && numericPort !== 3306 ? numericPort : 3000;
 
-  // Keep the local/default TCP fallback, but honor the exact socket/port
-  // supplied by the hosting process manager in production.
-  const listenTarget: number | string =
-    socketPath ??
-    (isMysqlPortMisconfigured || !isValidTcpPort ? 3000 : numericPort);
+    if (configuredPort && (!validPort || numericPort === 3306)) {
+      console.warn(
+        '[SanatSahnede] Invalid web PORT; using local TCP port 3000. ' +
+        'Database port must be configured separately.'
+      );
+    }
 
-  if (isMysqlPortMisconfigured) {
-    console.warn(
-      '[SanatSahnede] PORT=3306 is the MySQL default, not an HTTP listener. ' +
-      'Falling back to TCP port 3000; configure the Hostinger app listener correctly.'
-    );
-  } else if (!isUnixSocket && !isValidTcpPort && configuredPort) {
-    console.warn(
-      '[SanatSahnede] Invalid PORT value. Falling back to TCP port 3000.'
-    );
+    httpServer = app.listen(port, '0.0.0.0', () => {
+      console.log(`SanatSahnede full-stack server running on http://0.0.0.0:${port}`);
+    });
   }
-
-  const httpServer = socketPath
-    ? app.listen(listenTarget, () => {
-        console.log('SanatSahnede full-stack server listening on Hostinger Unix socket.');
-      })
-    : app.listen(listenTarget, '0.0.0.0', () => {
-        console.log(
-          `SanatSahnede full-stack server running on http://0.0.0.0:${listenTarget}`
-        );
-      });
 
   httpServer.on('error', (error) => {
     console.error('[SanatSahnede] HTTP listener error:', error);
