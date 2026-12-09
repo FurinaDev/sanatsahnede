@@ -164,29 +164,54 @@ async function startServer() {
     });
   }
 
-  // Hostinger's managed Node.js web-app runtime expects the HTTP app on
-  // port 3000. Port 3306 is MySQL's default and must not be used as the
-  // website listener (it can be accidentally copied from DB_PORT).
-  const configuredPortValue = process.env.PORT?.trim();
-  const configuredPort = configuredPortValue ? Number(configuredPortValue) : 3000;
-  const isMysqlPortMisconfigured = isProd && configuredPort === 3306;
-  const isValidPort =
-    Number.isInteger(configuredPort) && configuredPort >= 1 && configuredPort <= 65535;
-  const port = isMysqlPortMisconfigured || !isValidPort ? 3000 : configuredPort;
+  // Hostinger's LiteSpeed/Passenger runtime may provide PORT as either a
+  // numeric TCP port OR a Unix-domain socket path. Never coerce a socket path
+  // with Number(): doing so silently falls back to 3000 and breaks proxy routing.
+  const configuredPort = process.env.PORT?.trim();
+  const isUnixSocket =
+    !!configuredPort &&
+    (configuredPort.startsWith('/') || configuredPort.startsWith('unix:'));
+  const socketPath = isUnixSocket
+    ? configuredPort!.startsWith('unix:')
+      ? configuredPort!.slice('unix:'.length)
+      : configuredPort!
+    : undefined;
+
+  const numericPort = configuredPort ? Number(configuredPort) : 3000;
+  const isValidTcpPort =
+    Number.isInteger(numericPort) && numericPort >= 1 && numericPort <= 65535;
+  const isMysqlPortMisconfigured = !isUnixSocket && configuredPort && numericPort === 3306;
+
+  // Keep the local/default TCP fallback, but honor the exact socket/port
+  // supplied by the hosting process manager in production.
+  const listenTarget: number | string =
+    socketPath ??
+    (isMysqlPortMisconfigured || !isValidTcpPort ? 3000 : numericPort);
 
   if (isMysqlPortMisconfigured) {
     console.warn(
-      '[SanatSahnede] PORT=3306 is the MySQL default, not the Hostinger HTTP app port. ' +
-      'Using port 3000. Set PORT=3000 in Hostinger Environment Variables.'
+      '[SanatSahnede] PORT=3306 is the MySQL default, not an HTTP listener. ' +
+      'Falling back to TCP port 3000; configure the Hostinger app listener correctly.'
     );
-  } else if (!isValidPort && configuredPortValue) {
+  } else if (!isUnixSocket && !isValidTcpPort && configuredPort) {
     console.warn(
-      `[SanatSahnede] Invalid PORT value "${configuredPortValue}". Falling back to HTTP port 3000.`
+      '[SanatSahnede] Invalid PORT value. Falling back to TCP port 3000.'
     );
   }
 
-  const httpServer = app.listen(port, '0.0.0.0', () => {
-    console.log(`SanatSahnede full-stack server running on http://0.0.0.0:${port}`);
+  const httpServer = socketPath
+    ? app.listen(listenTarget, () => {
+        console.log('SanatSahnede full-stack server listening on Hostinger Unix socket.');
+      })
+    : app.listen(listenTarget, '0.0.0.0', () => {
+        console.log(
+          `SanatSahnede full-stack server running on http://0.0.0.0:${listenTarget}`
+        );
+      });
+
+  httpServer.on('error', (error) => {
+    console.error('[SanatSahnede] HTTP listener error:', error);
+    process.exit(1);
   });
   attachWebSocket(httpServer);
 }
