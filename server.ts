@@ -60,6 +60,29 @@ export function createApp(options?: { dbPath?: string; uploadDir?: string }): {
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
     next();
   });
+
+  // Keep a lightweight endpoint in front of body parsing and session lookup.
+  // It confirms that Hostinger's reverse proxy can reach the Node.js listener.
+  app.get('/healthz', (_req, res) => {
+    res.status(200).json({
+      ok: true,
+      service: 'sanatsahnede',
+      uptimeSeconds: Math.floor(process.uptime()),
+      nodeVersion: process.version,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // Log only useful runtime signals; never log query strings, cookies or tokens.
+  app.use((req, res, next) => {
+    const startedAt = Date.now();
+    res.on('finish', () => {
+      if (req.path === '/' || req.path === '/healthz' || req.path === '/api/health' || res.statusCode >= 500) {
+        console.log(`[HTTP] ${req.method} ${req.path} ${res.statusCode} ${Date.now() - startedAt}ms`);
+      }
+    });
+    next();
+  });
   app.use(express.json({ limit: '5mb' }));
   app.use(cookieParser());
   app.use(attachSessionUser(db));
@@ -187,7 +210,20 @@ async function startServer() {
 
   const httpServer = app.listen(port, '0.0.0.0', () => {
     console.log(`SanatSahnede full-stack server running on http://0.0.0.0:${port}`);
+    console.log(`[SanatSahnede] Runtime ready: node=${process.version}, configuredPort=${configuredPortValue || 'unset'}, listeningPort=${port}, cwd=${process.cwd()}`);
   });
+
+  // Hostinger stops a request after 120 seconds. Keep Node's own request
+  // timeout below that limit so a slow request cannot occupy the only worker.
+  httpServer.requestTimeout = 110_000;
+  httpServer.headersTimeout = 60_000;
+  httpServer.keepAliveTimeout = 5_000;
+
+  httpServer.on('error', (error) => {
+    console.error('[SanatSahnede] HTTP listener error:', error);
+    process.exit(1);
+  });
+
   attachWebSocket(httpServer);
 }
 
