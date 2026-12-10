@@ -20,12 +20,13 @@ uygulaması olarak dağıtılmalıdır.
 `package.json` içindeki `start` komutu `node server.cjs` olarak tanımlıdır.
 Hostinger ekranı ayrıca Start command gösteriyorsa `npm start` kullanın.
 Yönetilen Hostinger Node.js web uygulamasında HTTP sunucusu `3000` portunda
-dinlemelidir; Hostinger → Environment Variables alanında `PORT=3000` tanımlayın.
-`3306` MySQL'in varsayılan veritabanı portudur; bunu `PORT` olarak değil,
-yalnızca `DB_PORT` gibi veritabanı değişkenlerinde kullanın. Üretim başlangıcı,
-`PORT=3306` yanlışlıkla verilmişse otomatik olarak HTTP için `3000` portuna
-döner. Depoda Bun kilit dosyası bulunmadığından ve `packageManager` alanı
-`npm` olarak tanımlandığından paket yöneticisi npm'dir.
+dinlemelidir. Hostinger → Environment Variables alanında `PORT=3000` değerini
+tanımlayın. **Panelde `PORT=3306` bırakmayın:** uygulama kodunun yanlış değeri
+`3000` olarak düzeltmesi, Hostinger tarafındaki yönlendirme ayarını değiştirmez.
+Değişkeni panelde düzelttikten sonra Apply changes ile kaydedin ve uygulamayı
+yeniden başlatın. Bu proje SQLite kullandığı için MySQL `DB_PORT` ayarı
+uygulama HTTP portunun yerine geçmez. Depoda Bun kilit dosyası bulunmadığından ve
+`packageManager` alanı `npm` olarak tanımlandığından paket yöneticisi npm'dir.
 
 ## Neden server.cjs eklendi?
 
@@ -104,3 +105,22 @@ için build aşamasında tanımlanmalıdır.
 - `data/`, `uploads/` ve veritabanı yedeklerini dağıtımdan önce ayrıca
   yedeklemek iyi uygulamadır. Mevcut bir veri varsa DB ve upload yolları aynı
   eski kalıcı depolamaya işaret etmelidir.
+
+## Dağıtım sonrası sağlık kontrolü
+
+Dağıtım ve yeniden başlatmadan sonra önce `https://alanadiniz/healthz`
+adresini açın. `200 OK` ve `ok: true` dönmesi, Hostinger yönlendirmesinin Node.js
+sunucusuna ulaştığını doğrular. Ardından `/api/health` adresini kontrol edin;
+bu uç nokta ayrıca SQLite bağlantısını ve şema sürümünü doğrular.
+
+- `/healthz` de 504 veriyorsa istek Node.js uygulamasına ulaşmıyordur. Hostinger
+  panelinde uygulama durumu, `PORT=3000`, Express preset, root directory ve
+  entry file ayarlarını kontrol edin.
+- `/healthz` çalışıp `/api/health` 503 veriyorsa sorun veritabanı dosyası veya
+  kalıcı veri dizini tarafındadır.
+- İki kontrol de çalışıp ana sayfa başarısız oluyorsa frontend build çıktısını
+  ve CDN/yönlendirme katmanını inceleyin.
+
+Runtime loglarında artık `[HTTP]` satırları kök sayfa, sağlık kontrolleri ve
+500+ yanıtlar için istek yolu, durum kodu ve süreyi gösterir. Gizli başlıklar,
+çerezler ve sorgu parametreleri loglanmaz.
