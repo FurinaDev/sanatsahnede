@@ -61,6 +61,17 @@ export function createApp(options?: { dbPath?: string; uploadDir?: string }): {
     next();
   });
 
+  // Log only useful runtime signals; never log query strings, cookies or tokens.
+  app.use((req, res, next) => {
+    const startedAt = Date.now();
+    res.on('finish', () => {
+      if (req.path === '/' || req.path === '/healthz' || req.path === '/api/health' || res.statusCode >= 500) {
+        console.log(`[HTTP] ${req.method} ${req.path} ${res.statusCode} ${Date.now() - startedAt}ms`);
+      }
+    });
+    next();
+  });
+
   // Keep a lightweight endpoint in front of body parsing and session lookup.
   // It confirms that Hostinger's reverse proxy can reach the Node.js listener.
   app.get('/healthz', (_req, res) => {
@@ -71,17 +82,6 @@ export function createApp(options?: { dbPath?: string; uploadDir?: string }): {
       nodeVersion: process.version,
       timestamp: new Date().toISOString(),
     });
-  });
-
-  // Log only useful runtime signals; never log query strings, cookies or tokens.
-  app.use((req, res, next) => {
-    const startedAt = Date.now();
-    res.on('finish', () => {
-      if (req.path === '/' || req.path === '/healthz' || req.path === '/api/health' || res.statusCode >= 500) {
-        console.log(`[HTTP] ${req.method} ${req.path} ${res.statusCode} ${Date.now() - startedAt}ms`);
-      }
-    });
-    next();
   });
   app.use(express.json({ limit: '5mb' }));
   app.use(cookieParser());
@@ -187,22 +187,22 @@ async function startServer() {
     });
   }
 
-  // Hostinger's managed Node.js web-app runtime expects the HTTP app on
-  // port 3000. Port 3306 is MySQL's default and must not be used as the
-  // website listener (it can be accidentally copied from DB_PORT).
+  // Hostinger managed Node.js web apps use port 3000 and do not expose
+  // arbitrary custom listener ports. In production, always bind to 3000 even
+  // if a stale PORT=3306 (MySQL) or another value exists in the panel.
   const configuredPortValue = process.env.PORT?.trim();
   const configuredPort = configuredPortValue ? Number(configuredPortValue) : 3000;
-  const isMysqlPortMisconfigured = isProd && configuredPort === 3306;
-  const isValidPort =
-    Number.isInteger(configuredPort) && configuredPort >= 1 && configuredPort <= 65535;
-  const port = isMysqlPortMisconfigured || !isValidPort ? 3000 : configuredPort;
+  const port = isProd ? 3000 : (
+    Number.isInteger(configuredPort) && configuredPort >= 1 && configuredPort <= 65535
+      ? configuredPort
+      : 3000
+  );
 
-  if (isMysqlPortMisconfigured) {
+  if (isProd && configuredPort !== 3000) {
     console.warn(
-      '[SanatSahnede] PORT=3306 is the MySQL default, not the Hostinger HTTP app port. ' +
-      'Using port 3000. Set PORT=3000 in Hostinger Environment Variables.'
+      `[SanatSahnede] Hostinger production listener is fixed to HTTP port 3000; ignoring PORT="${configuredPortValue || ''}".`
     );
-  } else if (!isValidPort && configuredPortValue) {
+  } else if (!isProd && configuredPort !== port) {
     console.warn(
       `[SanatSahnede] Invalid PORT value "${configuredPortValue}". Falling back to HTTP port 3000.`
     );
@@ -213,10 +213,6 @@ async function startServer() {
     console.log(`[SanatSahnede] Runtime ready: node=${process.version}, configuredPort=${configuredPortValue || 'unset'}, listeningPort=${port}, cwd=${process.cwd()}`);
   });
 
-  // Hostinger stops a request after 120 seconds. Keep Node's own request
-  // timeout below that limit so a slow request cannot occupy the only worker.
-  httpServer.requestTimeout = 110_000;
-  httpServer.headersTimeout = 60_000;
   httpServer.keepAliveTimeout = 5_000;
 
   httpServer.on('error', (error) => {
